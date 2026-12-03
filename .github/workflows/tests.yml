@@ -1,0 +1,16 @@
+# Runs the pure-logic unit tests (RULES R2.4) on every push and PR.
+# The mod itself needs the game's DLLs to build, which CI doesn't have (R4.1);
+# the tests compile Core/ on its own, so they need nothing but .NET.
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet test tests/DynamicWeather.Tests

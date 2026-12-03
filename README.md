@@ -12,7 +12,8 @@ weather, so it still looks and feels like the base game.
 2. Copy `DynamicWeather.dll` into `Valheim/BepInEx/plugins/`.
 3. Start the game. Settings appear in
    `BepInEx/config/jonathanlong6.valheim.dynamicweather.cfg` after the
-   first run.
+   first run. Press **F7** in game for a readout of the weather around you, and
+   **F8** to see the storm cells on the large map.
 
 Every player in a multiplayer game should run the same version, so that
 everyone sees the same weather.
@@ -28,6 +29,7 @@ are welcome through scope review (`RULES.md` R1.3).
 You need the .NET SDK (8 or later) and Valheim with BepInEx installed:
 
     dotnet build src/DynamicWeather -c Release -p:ValheimDir="C:\Program Files (x86)\Steam\steamapps\common\Valheim"
+    dotnet test tests/DynamicWeather.Tests
 
 No game files are included in this repo; the build reads them from your
 install.
