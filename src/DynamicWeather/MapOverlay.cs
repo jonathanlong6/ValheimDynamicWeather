@@ -2,14 +2,13 @@
 //
 // Toggled with a hotkey (default F8; setting "Debug / Map Key"). While the
 // large map is open it lays a see-through image over the map showing every
-// storm cell: shaded calm (clear) to stormy (dark), outlined in white, with
-// the cell you are in outlined in yellow. Each cell is labelled with the
-// weather it gives at its centre and the time until it re-rolls. It redraws
-// twice a second, so you can watch cells drift and re-roll.
-//
-// The label is a prediction from the cell's centre: a cell that straddles a
-// biome border gives each side that biome's weather for the same roll (see
-// Core/EnvSelector.cs), so the far side of a border can differ from the label.
+// storm cell, outlined in white, with the cell you are in outlined in yellow.
+// The shading is the weather the game would choose at each spot: calm =
+// faint, wet = blue, stormiest = dark violet. It is worked out per pixel from
+// that spot's own biome, exactly as EnvManPatch does for the player, so a
+// cell that straddles a biome border or coast shows each side's weather.
+// Each cell is labelled with the weather at its centre and the time until it
+// re-rolls. It redraws twice a second, so you can watch cells drift and re-roll.
 //
 // Cost: only while the map is open and the overlay is on. The header shows
 // the measured time of the last redraw (RULES R9). Allocations here are
@@ -39,7 +38,6 @@ namespace DynamicWeather
             public double X, Z;      // centre, world metres
             public string Name;
             public double NextRoll;
-            public Color32 Fill;
         }
 
         private bool _visible;
@@ -53,6 +51,7 @@ namespace DynamicWeather
         private double _lastMs;
         private ulong _playerCell;
         private readonly Dictionary<ulong, CellInfo> _cells = new Dictionary<ulong, CellInfo>();
+        private readonly Dictionary<(ulong, BiomeSector, bool, bool), Color32> _shades = new Dictionary<(ulong, BiomeSector, bool, bool), Color32>();
         private readonly Vector3[] _corners = new Vector3[4];
         private GUIStyle _labelStyle, _headerStyle;
 
@@ -139,6 +138,8 @@ namespace DynamicWeather
             }
 
             _cells.Clear();
+            _shades.Clear();
+            WorldGenerator wg = WorldGenerator.instance;
             for (int y = 0; y < h; y++)
             {
                 double wz = (uv.yMin + (y + 0.5) / h * uv.height - 0.5) * worldSize;
@@ -148,12 +149,27 @@ namespace DynamicWeather
                     WeatherSample s = WeatherField.Sample(seed, wx, wz, time, fs);
                     int i = y * w + x;
                     _ids[i] = s.CellId;
-                    if (!_cells.TryGetValue(s.CellId, out CellInfo info))
+                    if (!_cells.ContainsKey(s.CellId))
                     {
-                        info = Describe(env, s);
-                        _cells[s.CellId] = info;
+                        _cells[s.CellId] = Describe(env, s);
                     }
-                    _pixels[i] = info.Fill;
+
+                    // The weather at this very spot: this spot's biome, the cell's roll.
+                    Color32 fill = default;
+                    if (wg != null)
+                    {
+                        float fx = (float)wx, fz = (float)wz;
+                        BiomeSector sector = wg.GetBiomeSector(new Vector3(fx, 0f, fz), clamp: true);
+                        bool ash = WorldGenerator.IsAshlands(fx, fz), deep = WorldGenerator.IsDeepnorth(fx, fz);
+                        var key = (s.CellId, sector, ash, deep);
+                        if (!_shades.TryGetValue(key, out fill))
+                        {
+                            EnvSetup e = EnvManPatch.Choose(env, sector, s.U, ash, deep);
+                            fill = Shade(e);
+                            _shades[key] = fill;
+                        }
+                    }
+                    _pixels[i] = fill;
                 }
             }
 
@@ -177,29 +193,24 @@ namespace DynamicWeather
             _lastMs = sw.Elapsed.TotalMilliseconds;
         }
 
-        /// <summary>The weather a cell gives at its centre, and its colour on the map.</summary>
+        /// <summary>The weather a cell gives at its centre (its label).</summary>
         private static CellInfo Describe(EnvMan env, WeatherSample s)
         {
             var info = new CellInfo { X = s.CenterX, Z = s.CenterZ, NextRoll = s.SecondsToNextRoll, Name = "?" };
-            float severity = 0f;
             if (WorldGenerator.instance != null)
             {
                 float cx = (float)s.CenterX, cz = (float)s.CenterZ;
                 BiomeSector sector = WorldGenerator.instance.GetBiomeSector(new Vector3(cx, 0f, cz), clamp: true);
                 EnvSetup e = EnvManPatch.Choose(env, sector, s.U, WorldGenerator.IsAshlands(cx, cz), WorldGenerator.IsDeepnorth(cx, cz));
-                if (e != null)
-                {
-                    info.Name = e.m_name;
-                    severity = EnvSelector.Severity(e.m_isWet, e.m_windMax, e.m_rainCloudAlpha, e.m_alwaysDark);
-                }
+                if (e != null) info.Name = e.m_name;
             }
-            info.Fill = Shade(severity);
             return info;
         }
 
         /// <summary>Calm = faint warm tint; wet = blue; the stormiest = dark violet, more opaque.</summary>
-        private static Color32 Shade(float severity)
+        private static Color32 Shade(EnvSetup e)
         {
+            float severity = e != null ? EnvSelector.Severity(e.m_isWet, e.m_windMax, e.m_rainCloudAlpha, e.m_alwaysDark) : 0f;
             Color calm = new Color(1f, 0.92f, 0.6f, 0.06f);
             Color wet = new Color(0.25f, 0.45f, 0.95f, 0.35f);
             Color storm = new Color(0.2f, 0.05f, 0.4f, 0.65f);
@@ -224,8 +235,8 @@ namespace DynamicWeather
             FieldSettings fs = EnvManPatch.CurrentSettings(env);
             double angle = WeatherField.DriftAngle(EnvManPatch.WorldSeed()) * Mathf.Rad2Deg;
             string header = $"Weather cells: drift toward {angle:0}° (0° = east, 90° = north) at {fs.DriftSpeed:0.0} m/s, " +
-                            $"re-roll every {fs.Lifetime:0}s.  Yellow = your cell.  Redraw {_lastMs:0.0} ms.  F8 hides.";
-            GUI.Box(new Rect(Screen.width / 2f - 420, 8, 840, 26), header, _headerStyle);
+                            $"re-roll every {fs.Lifetime:0}s.  Shading = weather at each spot (blue wet, violet stormy).  Yellow = your cell.  Redraw {_lastMs:0.0} ms.  F8 hides.";
+            GUI.Box(new Rect(Screen.width / 2f - 560, 8, 1120, 26), header, _headerStyle);
 
             if (_cells.Count > MaxLabels) return;
 

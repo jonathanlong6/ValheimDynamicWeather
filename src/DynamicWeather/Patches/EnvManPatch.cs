@@ -149,6 +149,12 @@ namespace DynamicWeather.Patches
             EnvSetup envSetup = Choose(__instance, biome, sample.U, inAshlands, inDeepnorth, logOrder: true);
             if (envSetup != null)
             {
+                if (envSetup.m_name != LastEnvName)
+                {
+                    // One line per weather change, for tuning and bug reports (rare: not per frame).
+                    Plugin.Log.LogInfo($"Weather -> {envSetup.m_name} at ({position.x:0}, {position.z:0}), {biome.Biome}, " +
+                                       $"cell {sample.CellId:X16} roll {sample.U:0.000}; game fade {__instance.m_transitionDuration:0.#}s");
+                }
                 LastEnvName = envSetup.m_name;
                 QueueEnvironment(__instance, envSetup);
             }
