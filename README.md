@@ -34,5 +34,5 @@ install.
 
 ## License
 
-GPL-3.0 (see `LICENSE`). Valheim and its assets belong to Iron Gate AB; none
+MIT (see `LICENSE`). Valheim and its assets belong to Iron Gate AB; none
 are included here.
