@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The mod's build. It compiles against the player's own Valheim install
+    (game and Unity DLLs) and the BepInEx installed in it; none of those
+    files are in this repo (RULES R4.1, R7.4).
+
+    Build:  dotnet build -c Release -p:ValheimDir="C:\...\Valheim"
+    ValheimDir defaults to the usual Steam location on Windows.
+  -->
+  <PropertyGroup>
+    <!-- netstandard2.1: what the game's own assemblies are built against. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DynamicWeather</AssemblyName>
+    <RootNamespace>DynamicWeather</RootNamespace>
+    <!-- The one copy of the version number (RULES R8.1). -->
+    <Version>0.1.0</Version>
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
+    <!-- MSB3277: the game's DLLs name newer System.IO.Compression / System.Net.Http
+         than netstandard2.1's. The mod uses neither, and at runtime the game's own copies load. -->
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+    <ValheimDir Condition="'$(ValheimDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Valheim</ValheimDir>
+    <ManagedDir>$(ValheimDir)\valheim_Data\Managed</ManagedDir>
+    <BepInExDir>$(ValheimDir)\BepInEx\core</BepInExDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Never copied to the output: the game and BepInEx supply them at runtime. -->
+    <Reference Include="BepInEx"><HintPath>$(BepInExDir)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="assembly_valheim"><HintPath>$(ManagedDir)\assembly_valheim.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="assembly_utils"><HintPath>$(ManagedDir)\assembly_utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedDir)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- Makes <Version> readable from code (Plugin.Version) without a second copy. -->
+  <Target Name="WriteVersionFile" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)BuildVersion.g.cs" Lines="namespace DynamicWeather { internal static class BuildVersion { public const string Value = &quot;$(Version)&quot;%3B } }" Overwrite="true" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)BuildVersion.g.cs" /></ItemGroup>
+  </Target>
+</Project>
