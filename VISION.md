@@ -71,7 +71,7 @@ Each step is one PR, verified in game before the next one starts.
 
 | Step | What | Status |
 |---|---|---|
-| s1 | Repo foundation: this vision, rules, a plugin that builds and loads | building |
+| s1 | Repo foundation: this vision, rules, a plugin that builds and loads | built |
 | s2 | Core: weather chosen by position from a drifting, seeded storm field; debug overlay | building |
 | s3 | Edge blending: weather fades in by distance to a storm's edge | planned |
 | s4 | Distant visuals: rain curtains and storm clouds over storm cells | planned |
