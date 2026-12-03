@@ -36,8 +36,11 @@ Cite rules by number (`R3.2`).
 1. Use the game's own `EnvSetup`s, textures, effects and sounds, loaded
    at runtime. Never commit an Iron Gate asset, game DLL or decompiled
    game code.
-2. Biome weather odds stay vanilla: the field picks from the biome's own
-   weighted list (`EnvSelector.cs`).
+2. Odds stay vanilla where a storm forms: its strength is picked from the
+   weighted list of the biome under its centre when its roll began
+   (`EnvSelector.Pick`); elsewhere each biome shows its own weather of the
+   same name, else the closest in strength (`EnvSelector.Match`). Changing
+   this rule is a scope review (R1.3).
 3. Overrides win: events, raids, the intro, forced environments and
    `EnvZone`s keep their vanilla priority over the field.
 4. `Enabled = false` in config means exactly vanilla behaviour.

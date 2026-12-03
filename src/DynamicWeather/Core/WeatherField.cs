@@ -53,9 +53,18 @@ namespace DynamicWeather.Core
         public readonly double SecondsToNextRoll;
         /// <summary>Where the cell's centre is in the world right now (it drifts), metres.</summary>
         public readonly double CenterX, CenterZ;
+        /// <summary>
+        /// Where the centre was when this roll began, metres. The biome there sets the
+        /// storm's strength for the whole roll (Jonathan, 2026-12-03: storms keep their
+        /// strength across borders), so drifting over a coast doesn't change it mid-roll.
+        /// </summary>
+        public readonly double OriginX, OriginZ;
 
-        public WeatherSample(ulong cellId, long epoch, double u, double secondsToNextRoll, double centerX, double centerZ)
+        public WeatherSample(ulong cellId, long epoch, double u, double secondsToNextRoll, double centerX, double centerZ,
+                             double originX, double originZ)
         {
+            OriginX = originX;
+            OriginZ = originZ;
             CellId = cellId;
             Epoch = epoch;
             U = u;
@@ -133,7 +142,13 @@ namespace DynamicWeather.Core
             double u = WeatherHash.To01(WeatherHash.Hash(cellId, (ulong)epoch, SaltRoll));
             double next = (epoch + 1) * s.Lifetime - local;
 
-            return new WeatherSample(cellId, epoch, u, next, bestCx * s.CellSize + dx, bestCz * s.CellSize + dz);
+            // The centre's position when this roll began (t0), for the storm's strength.
+            double t0 = epoch * s.Lifetime - phase;
+            Drift(worldSeed, t0, s, out double ox, out double oz);
+
+            return new WeatherSample(cellId, epoch, u, next,
+                bestCx * s.CellSize + dx, bestCz * s.CellSize + dz,
+                bestCx * s.CellSize + ox, bestCz * s.CellSize + oz);
         }
     }
 }

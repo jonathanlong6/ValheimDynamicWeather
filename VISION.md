@@ -21,8 +21,11 @@ Every change must serve at least one pillar and break none of them.
 
 1. **It feels like Valheim.** Only the game's own weather types (`EnvSetup`),
    colors, textures, effects and sounds, loaded from the player's install
-   at runtime. Each biome keeps its vanilla weather odds: a place is exactly
-   as likely to be rainy as it is in vanilla.
+   at runtime. Weather odds stay vanilla where storms form: a storm's
+   strength is rolled with the odds of the biome it forms over, and every
+   biome it drifts across shows it as that biome's own matching weather.
+   Near borders a biome can borrow a neighbour's storm; that trade keeps
+   storms whole (pillar 2; decided 2026-12-03).
 2. **You can read it.** Weather has a place and a direction. You can see it
    coming and decide to shelter, sail around it or push through.
 3. **Every player sees the same sky.** Weather comes from the world seed,
@@ -52,7 +55,7 @@ Don't open a PR for these. They belong in a separate mod.
 - New gameplay systems: temperature or exposure survival, lightning damage,
   floods, crops or building affected by weather, seasons.
 - New weather types not built from the game's own `EnvSetup`s, or changes
-  to a biome's weather odds.
+  to a biome's weather odds beyond the storm-matching rule in pillar 1.
 - Admin or server tools to control weather, beyond the debug overlay.
 - New UI beyond settings and the debug overlay.
 - Bundling any Iron Gate asset or game file in this repo.

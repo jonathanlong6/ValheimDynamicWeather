@@ -164,7 +164,7 @@ namespace DynamicWeather
                         var key = (s.CellId, sector, ash, deep);
                         if (!_shades.TryGetValue(key, out fill))
                         {
-                            EnvSetup e = EnvManPatch.Choose(env, sector, s.U, ash, deep);
+                            EnvSetup e = EnvManPatch.Choose(env, s, sector, ash, deep);
                             fill = Shade(e);
                             _shades[key] = fill;
                         }
@@ -201,7 +201,7 @@ namespace DynamicWeather
             {
                 float cx = (float)s.CenterX, cz = (float)s.CenterZ;
                 BiomeSector sector = WorldGenerator.instance.GetBiomeSector(new Vector3(cx, 0f, cz), clamp: true);
-                EnvSetup e = EnvManPatch.Choose(env, sector, s.U, WorldGenerator.IsAshlands(cx, cz), WorldGenerator.IsDeepnorth(cx, cz));
+                EnvSetup e = EnvManPatch.Choose(env, s, sector, WorldGenerator.IsAshlands(cx, cz), WorldGenerator.IsDeepnorth(cx, cz));
                 if (e != null) info.Name = e.m_name;
             }
             return info;

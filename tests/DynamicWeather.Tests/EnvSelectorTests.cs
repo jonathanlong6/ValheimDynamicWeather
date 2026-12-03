@@ -79,6 +79,62 @@ namespace DynamicWeather.Tests
         }
 
         [Fact]
+        public void MatchKeepsTheSameWeatherByName()
+        {
+            // A thunderstorm that formed over the sea stays a thunderstorm in the Meadows.
+            var meadows = Meadows();
+            Assert.Equal("ThunderStorm", meadows[EnvSelector.Match(meadows, "ThunderStorm", 99f)].Name);
+            Assert.Equal("Rain", meadows[EnvSelector.Match(meadows, "Rain", 0f)].Name);
+        }
+
+        [Fact]
+        public void MatchFallsBackToTheClosestStrength()
+        {
+            var meadows = Meadows();
+            float storm = EnvSelector.Severity(true, 1f, 1f, true);
+            float mist = EnvSelector.Severity(false, 0.4f, 0.1f, false);
+            Assert.Equal("ThunderStorm", meadows[EnvSelector.Match(meadows, "SnowStorm", storm)].Name);
+            Assert.Equal("Misty", meadows[EnvSelector.Match(meadows, "DeepForest Mist", mist)].Name);
+        }
+
+        [Fact]
+        public void MatchTiesGoToTheCalmerWeather()
+        {
+            var list = new List<Candidate>
+            {
+                new Candidate("Strong", 1f, 3f, false),
+                new Candidate("Weak", 1f, 1f, false),
+            };
+            Assert.Equal("Weak", list[EnvSelector.Match(list, "Other", 2f)].Name);
+        }
+
+        [Fact]
+        public void MatchSkipsWhatVanillaSkips()
+        {
+            var list = new List<Candidate>
+            {
+                new Candidate("Clear", 1f, 0f, false),
+                new Candidate("ThunderStorm", 1f, 5f, true),   // an override entry
+                new Candidate("Rain", 0f, 4f, false),          // zero weight
+            };
+            Assert.Equal("Clear", list[EnvSelector.Match(list, "ThunderStorm", 5f)].Name);
+            Assert.Equal(-1, EnvSelector.Match(new List<Candidate> { new Candidate("X", 1, 0, true) }, "X", 0f));
+        }
+
+        [Fact]
+        public void PickThenMatchInTheSameBiomeIsJustPick()
+        {
+            // Inside the biome a storm formed in, matching changes nothing: vanilla odds hold there.
+            var list = Meadows();
+            var scratch = new List<int>();
+            for (int k = 0; k < 1000; k++)
+            {
+                int picked = EnvSelector.Pick(list, k / 1000.0, scratch);
+                Assert.Equal(picked, EnvSelector.Match(list, list[picked].Name, list[picked].Severity));
+            }
+        }
+
+        [Fact]
         public void TiesAreBrokenByName()
         {
             var a = new List<Candidate> { new Candidate("B", 1, 1, false), new Candidate("A", 1, 1, false) };

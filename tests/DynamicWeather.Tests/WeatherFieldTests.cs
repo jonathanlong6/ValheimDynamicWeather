@@ -120,6 +120,34 @@ namespace DynamicWeather.Tests
         }
 
         [Fact]
+        public void TheOriginIsFixedForTheWholeRoll()
+        {
+            // Where the storm formed doesn't move while the roll lasts, and it is where
+            // the centre was at the roll's first moment.
+            FieldSettings s = new FieldSettings(1200, 3, 600);
+            for (int k = 0; k < 200; k++)
+            {
+                double x = k * 61.0 - 6000, z = k * -17.0 + 2000, t = 5000 + k * 3.0;
+                WeatherSample a = WeatherField.Sample(Seed, x, z, t, s);
+                double elapsed = s.Lifetime - a.SecondsToNextRoll;   // seconds into this roll
+                WeatherField.Drift(Seed, t, s, out double dx, out double dz);
+                WeatherField.Drift(Seed, t - elapsed, s, out double dx0, out double dz0);
+                Assert.Equal(a.CenterX - dx + dx0, a.OriginX, 6);
+                Assert.Equal(a.CenterZ - dz + dz0, a.OriginZ, 6);
+
+                // Follow the cell 100 s later (still the same roll if there's time left).
+                if (a.SecondsToNextRoll > 101)
+                {
+                    WeatherField.Drift(Seed, t + 100, s, out double dx1, out double dz1);
+                    WeatherSample b = WeatherField.Sample(Seed, x + dx1 - dx, z + dz1 - dz, t + 100, s);
+                    Assert.Equal(a.CellId, b.CellId);
+                    Assert.Equal(a.OriginX, b.OriginX, 6);
+                    Assert.Equal(a.OriginZ, b.OriginZ, 6);
+                }
+            }
+        }
+
+        [Fact]
         public void NoDriftMeansNoMovement()
         {
             FieldSettings s = new FieldSettings(1200, 0, 1e9);

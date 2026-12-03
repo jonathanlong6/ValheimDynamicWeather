@@ -30,7 +30,7 @@ the task below and open only what its row names.
 | Asked to… | Open |
 |---|---|
 | change where or how often weather happens | `Core/WeatherField.cs`, `Patches/EnvManPatch.cs` |
-| change which weather a biome picks | `Core/EnvSelector.cs` (odds stay vanilla, R4.2) |
+| change which weather a biome picks | `Core/EnvSelector.cs` (the storm rule, R4.2) |
 | add a setting | `Plugin.cs` (config section) |
 | the debug overlay | `DebugOverlay.cs` |
 | the storm cells on the map | `MapOverlay.cs` |

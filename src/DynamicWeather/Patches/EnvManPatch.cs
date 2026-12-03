@@ -7,7 +7,8 @@
 // except for the roll:
 //   - the roll comes from WeatherField at the camera's position (a drifting
 //     storm cell) instead of UnityEngine.Random seeded by the clock;
-//   - the pick uses EnvSelector (vanilla odds, ordered calm to stormy);
+//   - the pick is Choose(): the storm's strength comes from the biome where it
+//     formed, shown as this biome's matching weather (EnvSelector, R4.2);
 //   - weather is re-chosen when the cell, its epoch, the biome or the
 //     Ashlands/Deep North flag changes, instead of when the clock period or
 //     biome changes.
@@ -146,14 +147,15 @@ namespace DynamicWeather.Patches
             CurrentBiome(__instance) = biome;
             InAshlandsOrDeepnorth(__instance) = ashDeep;
 
-            EnvSetup envSetup = Choose(__instance, biome, sample.U, inAshlands, inDeepnorth, logOrder: true);
+            EnvSetup envSetup = Choose(__instance, sample, biome, inAshlands, inDeepnorth, logOrder: true);
             if (envSetup != null)
             {
                 if (envSetup.m_name != LastEnvName)
                 {
                     // One line per weather change, for tuning and bug reports (rare: not per frame).
                     Plugin.Log.LogInfo($"Weather -> {envSetup.m_name} at ({position.x:0}, {position.z:0}), {biome.Biome}, " +
-                                       $"cell {sample.CellId:X16} roll {sample.U:0.000}; game fade {__instance.m_transitionDuration:0.#}s");
+                                       $"cell {sample.CellId:X16} roll {sample.U:0.000}, formed at ({sample.OriginX:0}, {sample.OriginZ:0}); " +
+                                       $"game fade {__instance.m_transitionDuration:0.#}s");
                 }
                 LastEnvName = envSetup.m_name;
                 QueueEnvironment(__instance, envSetup);
@@ -162,22 +164,70 @@ namespace DynamicWeather.Patches
         }
 
         /// <summary>
-        /// The weather a roll u gives in a biome: the biome's own list (with any
-        /// AltBiome additions and blocks), picked by EnvSelector with vanilla odds,
-        /// then vanilla's Ashlands / Deep North override entries. Null if the biome
-        /// offers nothing. Also used by the map overlay to predict a cell's weather.
-        /// Reads EnvMan's lists; writes only this class's reused buffers.
+        /// The weather a storm cell gives at a place (RULES R4.2):
+        ///  1. its strength: the roll picks one of the weathers of the biome under the
+        ///     cell's centre when the roll began (vanilla odds there);
+        ///  2. this place's version of it: the local biome's weather of the same name,
+        ///     else its closest in strength (EnvSelector.Match);
+        ///  3. vanilla's Ashlands / Deep North override entries for this place.
+        /// Null if the local biome offers nothing. Used by the patch and the map overlay.
+        /// Reads EnvMan's lists and the world's biome grid; writes only reused buffers.
         /// </summary>
-        internal static EnvSetup Choose(EnvMan env, BiomeSector biome, double u, bool inAshlands, bool inDeepnorth, bool logOrder = false)
+        internal static EnvSetup Choose(EnvMan env, WeatherSample sample, BiomeSector local, bool inAshlands, bool inDeepnorth,
+                                        bool logOrder = false)
         {
-            List<EnvEntry> available = env.GetAvailableEnvironments(biome);
-            if (available == null || available.Count == 0)
+            // 1. Strength, where the storm formed.
+            string originName = null;
+            float originSeverity = 0f;
+            if (WorldGenerator.instance != null)
+            {
+                BiomeSector origin = WorldGenerator.instance.GetBiomeSector(
+                    new Vector3((float)sample.OriginX, 0f, (float)sample.OriginZ), clamp: true);
+                if (Build(env, origin))
+                {
+                    int picked = EnvSelector.Pick(Candidates, sample.U, Scratch);
+                    if (picked >= 0)
+                    {
+                        originName = Candidates[picked].Name;
+                        originSeverity = Candidates[picked].Severity;
+                    }
+                }
+            }
+
+            // 2. This place's version.
+            if (!Build(env, local))
             {
                 return null;
             }
+            int index = originName != null
+                ? EnvSelector.Match(Candidates, originName, originSeverity)
+                : EnvSelector.Pick(Candidates, sample.U, Scratch); // no origin known: plain local pick
+            if (logOrder && LoggedBiomes.Add(local.Biome))
+            {
+                EnvSelector.Pick(Candidates, 0, Scratch); // fills Scratch in calm-to-stormy order
+                LogOrder(local.Biome, env.m_environmentDuration);
+            }
+            EnvSetup envSetup = index >= 0 ? CandidateEnvs[index] : null;
 
+            // 3. Ashlands / Deep North override entries, exactly as vanilla.
+            foreach (EnvEntry item in env.GetAvailableEnvironments(local))
+            {
+                if (item.m_ashlandsOverride && inAshlands) envSetup = item.m_env;
+                if (item.m_deepnorthOverride && inDeepnorth) envSetup = item.m_env;
+            }
+            return envSetup;
+        }
+
+        /// <summary>Fills the reused candidate buffers from a biome's list. False if it has none.</summary>
+        private static bool Build(EnvMan env, BiomeSector biome)
+        {
             Candidates.Clear();
             CandidateEnvs.Clear();
+            List<EnvEntry> available = env.GetAvailableEnvironments(biome);
+            if (available == null || available.Count == 0)
+            {
+                return false;
+            }
             foreach (EnvEntry entry in available)
             {
                 EnvSetup e = entry.m_env;
@@ -188,21 +238,7 @@ namespace DynamicWeather.Patches
                 Candidates.Add(new Candidate(entry.m_environment, entry.m_weight, severity, excluded));
                 CandidateEnvs.Add(e);
             }
-
-            int picked = EnvSelector.Pick(Candidates, u, Scratch);
-            if (logOrder && LoggedBiomes.Add(biome.Biome))
-            {
-                LogOrder(biome.Biome, env.m_environmentDuration);
-            }
-            EnvSetup envSetup = picked >= 0 ? CandidateEnvs[picked] : null;
-
-            // Ashlands / Deep North override entries, exactly as vanilla.
-            foreach (EnvEntry item in available)
-            {
-                if (item.m_ashlandsOverride && inAshlands) envSetup = item.m_env;
-                if (item.m_deepnorthOverride && inDeepnorth) envSetup = item.m_env;
-            }
-            return envSetup;
+            return true;
         }
 
         /// <summary>
