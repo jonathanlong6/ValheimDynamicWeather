@@ -21,6 +21,7 @@ the task below and open only what its row names.
     src/DynamicWeather/
       Plugin.cs                entry point: config, Harmony, version
       DebugOverlay.cs          F7 readout of the field
+      MapOverlay.cs            F8: storm cells drawn on the large map
       Core/                    pure, deterministic logic (no Unity), unit tested
       Patches/                 Harmony patches into the game
     tests/DynamicWeather.Tests unit tests for Core/
@@ -32,5 +33,6 @@ the task below and open only what its row names.
 | change which weather a biome picks | `Core/EnvSelector.cs` (odds stay vanilla, R4.2) |
 | add a setting | `Plugin.cs` (config section) |
 | the debug overlay | `DebugOverlay.cs` |
+| the storm cells on the map | `MapOverlay.cs` |
 | CI | `.github/workflows/tests.yml` (unit tests only; CI has no game files) |
 | propose something new | `VISION.md` first; R1 |

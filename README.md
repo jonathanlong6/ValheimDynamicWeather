@@ -12,7 +12,8 @@ weather, so it still looks and feels like the base game.
 2. Copy `DynamicWeather.dll` into `Valheim/BepInEx/plugins/`.
 3. Start the game. Settings appear in
    `BepInEx/config/jonathanlong6.valheim.dynamicweather.cfg` after the
-   first run. Press **F7** in game for a readout of the weather around you.
+   first run. Press **F7** in game for a readout of the weather around you, and
+   **F8** to see the storm cells on the large map.
 
 Every player in a multiplayer game should run the same version, so that
 everyone sees the same weather.

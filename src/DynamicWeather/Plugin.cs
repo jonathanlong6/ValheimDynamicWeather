@@ -37,6 +37,8 @@ namespace DynamicWeather
 
         internal static ConfigEntry<bool> ShowOverlay;
         internal static ConfigEntry<KeyboardShortcut> OverlayKey;
+        internal static ConfigEntry<bool> ShowOnMap;
+        internal static ConfigEntry<KeyboardShortcut> MapKey;
 
         private Harmony _harmony;
 
@@ -62,7 +64,13 @@ namespace DynamicWeather
             OverlayKey = Config.Bind("Debug", "Overlay Key", new KeyboardShortcut(UnityEngine.KeyCode.F7),
                 "Toggles the weather-field readout.");
 
+            ShowOnMap = Config.Bind("Debug", "Show On Map", false,
+                "Draws the storm cells on the large map, with each cell's weather and time to its next change.");
+            MapKey = Config.Bind("Debug", "Map Key", new KeyboardShortcut(UnityEngine.KeyCode.F8),
+                "Toggles the storm cells on the large map.");
+
             gameObject.AddComponent<DebugOverlay>();
+            gameObject.AddComponent<MapOverlay>();
 
             _harmony = new Harmony(Guid);
             _harmony.PatchAll(typeof(Plugin).Assembly);

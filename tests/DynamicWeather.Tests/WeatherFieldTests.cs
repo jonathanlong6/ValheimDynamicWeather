@@ -103,6 +103,23 @@ namespace DynamicWeather.Tests
         }
 
         [Fact]
+        public void TheCentreIsInsideItsOwnCellAndDrifts()
+        {
+            for (int k = 0; k < 500; k++)
+            {
+                double x = k * 47.0 - 9000, z = k * -29.0 + 4000, t = k * 11.0;
+                WeatherSample s = WeatherField.Sample(Seed, x, z, t, Settings);
+                Assert.Equal(s.CellId, WeatherField.Sample(Seed, s.CenterX, s.CenterZ, t, Settings).CellId);
+            }
+            WeatherSample a = WeatherField.Sample(Seed, 0, 0, 0, Settings);
+            WeatherField.Drift(Seed, 100, Settings, out double dx, out double dz);
+            WeatherSample b = WeatherField.Sample(Seed, a.CenterX + dx, a.CenterZ + dz, 100, Settings);
+            Assert.Equal(a.CellId, b.CellId);
+            Assert.Equal(a.CenterX + dx, b.CenterX, 6);
+            Assert.Equal(a.CenterZ + dz, b.CenterZ, 6);
+        }
+
+        [Fact]
         public void NoDriftMeansNoMovement()
         {
             FieldSettings s = new FieldSettings(1200, 0, 1e9);

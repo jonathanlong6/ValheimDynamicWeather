@@ -51,13 +51,17 @@ namespace DynamicWeather.Core
         public readonly double U;
         /// <summary>Seconds until this cell rolls again.</summary>
         public readonly double SecondsToNextRoll;
+        /// <summary>Where the cell's centre is in the world right now (it drifts), metres.</summary>
+        public readonly double CenterX, CenterZ;
 
-        public WeatherSample(ulong cellId, long epoch, double u, double secondsToNextRoll)
+        public WeatherSample(ulong cellId, long epoch, double u, double secondsToNextRoll, double centerX, double centerZ)
         {
             CellId = cellId;
             Epoch = epoch;
             U = u;
             SecondsToNextRoll = secondsToNextRoll;
+            CenterX = centerX;
+            CenterZ = centerZ;
         }
     }
 
@@ -100,7 +104,7 @@ namespace DynamicWeather.Core
 
             // Nearest jittered centre among the 3x3 neighbouring squares (Voronoi).
             long bestI = gx, bestJ = gz;
-            double bestD = double.MaxValue;
+            double bestD = double.MaxValue, bestCx = 0, bestCz = 0;
             for (long j = gz - 1; j <= gz + 1; j++)
             {
                 for (long i = gx - 1; i <= gx + 1; i++)
@@ -114,6 +118,8 @@ namespace DynamicWeather.Core
                         bestD = d;
                         bestI = i;
                         bestJ = j;
+                        bestCx = cx;
+                        bestCz = cz;
                     }
                 }
             }
@@ -127,7 +133,7 @@ namespace DynamicWeather.Core
             double u = WeatherHash.To01(WeatherHash.Hash(cellId, (ulong)epoch, SaltRoll));
             double next = (epoch + 1) * s.Lifetime - local;
 
-            return new WeatherSample(cellId, epoch, u, next);
+            return new WeatherSample(cellId, epoch, u, next, bestCx * s.CellSize + dx, bestCz * s.CellSize + dz);
         }
     }
 }

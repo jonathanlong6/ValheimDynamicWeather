@@ -146,10 +146,28 @@ namespace DynamicWeather.Patches
             CurrentBiome(__instance) = biome;
             InAshlandsOrDeepnorth(__instance) = ashDeep;
 
-            List<EnvEntry> available = __instance.GetAvailableEnvironments(biome);
+            EnvSetup envSetup = Choose(__instance, biome, sample.U, inAshlands, inDeepnorth, logOrder: true);
+            if (envSetup != null)
+            {
+                LastEnvName = envSetup.m_name;
+                QueueEnvironment(__instance, envSetup);
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The weather a roll u gives in a biome: the biome's own list (with any
+        /// AltBiome additions and blocks), picked by EnvSelector with vanilla odds,
+        /// then vanilla's Ashlands / Deep North override entries. Null if the biome
+        /// offers nothing. Also used by the map overlay to predict a cell's weather.
+        /// Reads EnvMan's lists; writes only this class's reused buffers.
+        /// </summary>
+        internal static EnvSetup Choose(EnvMan env, BiomeSector biome, double u, bool inAshlands, bool inDeepnorth, bool logOrder = false)
+        {
+            List<EnvEntry> available = env.GetAvailableEnvironments(biome);
             if (available == null || available.Count == 0)
             {
-                return false;
+                return null;
             }
 
             Candidates.Clear();
@@ -165,10 +183,10 @@ namespace DynamicWeather.Patches
                 CandidateEnvs.Add(e);
             }
 
-            int picked = EnvSelector.Pick(Candidates, sample.U, Scratch);
-            if (LoggedBiomes.Add(biome.Biome))
+            int picked = EnvSelector.Pick(Candidates, u, Scratch);
+            if (logOrder && LoggedBiomes.Add(biome.Biome))
             {
-                LogOrder(biome.Biome, __instance.m_environmentDuration);
+                LogOrder(biome.Biome, env.m_environmentDuration);
             }
             EnvSetup envSetup = picked >= 0 ? CandidateEnvs[picked] : null;
 
@@ -178,13 +196,7 @@ namespace DynamicWeather.Patches
                 if (item.m_ashlandsOverride && inAshlands) envSetup = item.m_env;
                 if (item.m_deepnorthOverride && inDeepnorth) envSetup = item.m_env;
             }
-
-            if (envSetup != null)
-            {
-                LastEnvName = envSetup.m_name;
-                QueueEnvironment(__instance, envSetup);
-            }
-            return false;
+            return envSetup;
         }
 
         /// <summary>
